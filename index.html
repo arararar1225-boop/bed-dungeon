@@ -1,62 +1,236 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>賭博迷宮</title><style>
-*{box-sizing:border-box}body{margin:0;background:#100e16;color:#eee4d5;font:15px system-ui,sans-serif}main{max-width:550px;margin:auto;padding:18px 16px 40px}h1{font-size:29px;letter-spacing:.15em;color:#e9c17b;margin:4px 0}h2{font-size:19px;margin:0 0 12px}small,.muted{color:#b3a5bb}header{display:flex;justify-content:space-between;align-items:center}button{font:inherit;color:inherit;background:#2b2435;border:1px solid #66536c;border-radius:9px;padding:13px;text-align:left;cursor:pointer;width:100%;margin:5px 0;touch-action:manipulation}button:disabled{opacity:.38;cursor:default}button:active{background:#51405b}button b{color:#f5d28d}button small{display:block;margin-top:4px}section{background:#1d1926;border:1px solid #44364d;border-radius:13px;padding:15px;margin:12px 0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stat{background:#15121c;padding:9px;border-radius:7px}.stat b{display:block;font-size:19px;color:#f5d28d}.bar{height:8px;background:#3b2637;border-radius:5px;overflow:hidden;margin:7px 0}.bar i{display:block;height:100%;background:#ba626e}.enemy{text-align:center;background:radial-gradient(ellipse,#493044,#18141e 72%);padding:12px}.sprite{font-size:76px;line-height:1.2;filter:drop-shadow(0 6px 10px #000)}.log{font-size:13px;line-height:1.6;color:#c9b9d0;white-space:pre-line}.gold{color:#edc372}.pill{display:inline-block;border:1px solid #735d52;border-radius:12px;padding:2px 8px;margin:3px;font-size:12px}.row{display:flex;gap:8px}.row button{flex:1}.danger{border-color:#a64c62}.progress{font-size:12px;letter-spacing:2px;color:#c1a16e}footer{text-align:center;color:#84788e;font-size:11px;margin-top:20px}details{font-size:13px;color:#c9b9d0}summary{cursor:pointer}.is-armed{background:#592a44;border-color:#f096a9}.attack-die{border-color:#a85b66}.block-die{border-color:#507b9f}.coin-die{border-color:#a88142}.row button{min-width:0}.quick button{text-align:center;padding:9px 3px;font-size:12px}button:focus-visible{outline:2px solid #f4d18f;outline-offset:2px}@media(max-width:360px){main{padding:12px 10px 30px}.stat{padding:6px}.stat b{font-size:16px}}</style></head><body><main><header><div><small>THE WAGER DUNGEON</small><h1>賭博迷宮</h1></div><span class="gold">◆</span></header><div id="app"></div><footer>ゲーム内通貨のみ • オフライン対応 • v0.5 • 深淵の担保</footer></main><script>
-'use strict';const $=id=>document.getElementById(id), app=$('app'), rnd=n=>Math.floor(Math.random()*n), clamp=(n,a,b)=>Math.max(a,Math.min(b,n));let s=null;const key='wager-dungeon-v5',historyKey='wager-dungeon-v5-record';function readRecord(){try{return JSON.parse(localStorage.getItem(historyKey))||{}}catch(e){return {}}}function recordEnd(){if(s.recorded)return;s.recorded=true;const h=readRecord();h.runs=(h.runs||0)+1;h.clears=(h.clears||0)+(s.phase==='clear'?1:0);h.floor=Math.max(h.floor||0,s.floor);try{localStorage.setItem(historyKey,JSON.stringify(h))}catch(e){} }try{s=JSON.parse(localStorage.getItem(key))}catch(e){}const classes=[['剣士','🗡️',112,20,4,'堅実な戦闘向き'],['賭博師','🎲',106,19,3,'ダイス賭けの成功範囲+1目、掛け金20%引き'],['錬金術師','⚗️',111,19,3,'賭博場の勝率+3ポイント・回復薬の効果増加']];const relics=[['幸運の指輪','ダイス賭けの成功範囲が1目広がる', 'luck'],['吸血の牙','勝利時HP+12','vamp'],['黄金の鎧','防御+5','armor'],['破滅の剣','攻撃+13','blade'],['賢者のコイン','賭博勝率+3%','coin'],['不死鳥の羽','致死ダメージを一度だけ耐える','phoenix'],['巨人の心臓','最大HP+25・獲得時HP25回復','heart'],['商人の印章','戦闘報酬+15%','merchant'],['鉄壁の護符','敵の攻撃を防御で完全に防ぐとHP4回復','shield'],['逆転の短剣','HPが半分以下なら攻撃+10','comeback'],['双六の骰子','ダイス賭け失敗時も追加分の35%を与える','dice'],['鍛冶神の槌','強化費用10%割引','hammer'],['星読みの書','ギャンブル強化成功率+5ポイント','star'],['薬師の杯','回復薬の回復量+20','cup'],['黄金の仮面','ダイス賭け成功時、掛け金の半分を回収','mask'],['旅人の靴','戦闘勝利時HP+6','boots'],['勝負師の契約','賭博勝利時に追加で賭け金の20%獲得','contract'],['初撃の紋章','戦闘初ターンの通常攻撃+15','first']];relics.push(['反転の骰子','出目1を6に変換','invert'],['双子の紋章','同じ出目を攻撃に2個使うと追加12ダメージ','twins'],['血の契約','攻撃ダイス+3ダメージ、敵の攻撃+3','blood'],['守護の石','防御ダイス+3防御','ward'],['黄金の骰子','出目6を資金に変えると12G追加','goldDie'],['再挑戦の札','戦闘ごとの振り直し+1','retry']);relics.push(
-['三つ星の徽章','攻撃・防御・資金に1個ずつで攻撃+12・防御+5','trio'],
-['守銭の天秤','防御と資金に置くと資金+7G','scale'],
-['転ばぬ冠','ダイス賭けが外れたターンに防御+12','crown'],
-['深層の印璽','11階以降、ダイス賭け成功の追加ダメージ+15','seal'],
-['祝祭の旗','賞金首に勝つと回復薬+1','festival'],
-['鉄火の親指輪','武器強化に失敗するたび次回成功率+16ポイント','forgeRing'],
-['薄明の羅針盤','謎の部屋を通過するたびHP6回復','compass'],
-['追い風の羽根','戦闘の初ターン、資金ダイス1個につき追加5G','wind']
-);const enemies=[['骸骨兵','💀'],['洞窟の獣','🐺'],['呪いの魔術師','🧙'],['深淵の蜘蛛','🕷️'],['黄金のゴーレム','🗿'],['闇の竜','🐉']];function has(k){return s.relics.includes(k)}function acquire(k){if(has(k))return;s.relics.push(k);if(k==='heart'){s.max+=25;heal(25)}}function chestCost(){const n=s.relics.length;return 75+35*n+5*n*n}function randomChoices(n){const pool=relics.filter(r=>!has(r[2])),out=[];while(pool.length&&out.length<n)out.push(pool.splice(rnd(pool.length),1)[0][2]);return out}function forgeGain(){return s.weapon>=10?4:s.weapon>=5||s.floor>=11?3:2}function forgeLoss(){return s.floor>=11?0:Math.min(1,s.weapon)}function goldChance(){return 35+(has('mask')?10:0)}function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch(e){}}function log(t){s.log.unshift(t);s.log=s.log.slice(0,5)}function start(i){let c=classes[i];s={job:i,hp:c[2],max:c[2],atk:c[3],def:c[4],gold:100,floor:1,potions:2,relics:[],weapon:0,phase:'route',log:['迷宮へ足を踏み入れた。'],enemy:null,guard:false,turn:0,used:false,wager:0,forged:false,streak:0,chestOpened:false};render()}function attack(){return s.atk+s.weapon*5+(has('blade')?13:0)+(has('comeback')&&s.hp<=s.max/2?10:0)}function defense(){return s.def+(has('armor')?5:0)}function chance(){return Math.min(90,50+(s.job===1?15:0)+(has('luck')?12:0))}function casinoChance(){return 44+(s.job===2?3:0)+(has('coin')?3:0)}function heal(n){s.hp=Math.min(s.max,s.hp+n)}function hurt(n){s.hp-=n;if(s.hp<=0){if(has('phoenix')&&!s.used){s.used=true;s.hp=25;log('不死鳥の羽が発動！')}else{s.hp=0;s.phase='dead';log('迷宮に倒れた。')}}}function battle(risk=false){let f=s.floor,b=f%5===0;let e=b?({5:['盾喰らい','🪨'],10:['金庫番','🔑'],15:['深淵の番人','👹'],20:['賭博王','👑']}[f]):enemies[rnd(enemies.length)];let hp=43+f*9+(b?61:0)+(risk?35:0)+(f===20?30:0);s.enemy={name:e[0],icon:e[1],hp,max:hp,atk:10+Math.floor(f*1.45)+(b?7:0)+(risk?5:0),reward:Math.round((30+f*6+(b?75:0)+(risk?55:0))*(has('merchant')?1.15:1)),intent:0,risk,b};s.phase='battle';s.turn=0;s.diceBet=false;s.spentDiceBet=false;setIntent();s.rerolls=1+(has('retry')?1:0);roll();render()}function win(){let e=s.enemy;s.gold+=e.reward;heal(8+(has('vamp')?12:0)+(has('boots')?6:0));log(`${e.name}を撃破！ ${e.reward}G獲得`);if(e.risk&&has('festival')){s.potions++;log('祝祭の旗：回復薬+1')}s.enemy=null;s.phase=s.floor===20?'clear':s.floor%5===0?'reward':'camp';if(s.phase==='reward')s.choices=randomChoices(3)}function roll(){s.dice=Array.from({length:3},()=>{let d=1+rnd(6);return d===1&&has('invert')?6:d});s.assign=[0,0,0]}
-function assign(i){if(s.phase!=='battle')return;s.assign[i]=(s.assign[i]+1)%3;if(!s.assign.includes(0))s.diceBet=false;render()}
-function reroll(i){if(s.phase!=='battle'||!s.rerolls)return;s.rerolls--;let d=1+rnd(6);s.dice[i]=d===1&&has('invert')?6:d;render()}
-
-const intents=['強打','小突き','構え','鉄壁','徴収'];
-function setIntent(){const e=s.enemy;const patterns={5:[3,0,1],10:[4,1,0],15:[0,2,0,1],20:[4,0,3,0]};if(e.b)e.intent=patterns[s.floor][s.turn%patterns[s.floor].length];else{const bank=e.risk?[0,3,0,4,1]:s.floor>=7?[0,1,2,3,4,2]:[0,1,2,2];e.intent=bank[rnd(bank.length)]}}
-function incoming(){const e=s.enemy;return Math.max(1,[e.atk+7,Math.floor(e.atk*.65),e.atk,Math.floor(e.atk*.5),Math.floor(e.atk*.72)][e.intent]-defense()+(has('blood')?3:0)+(s.floor===20&&e.hp<=e.max/2?5:0))}
-function plating(){return s.enemy.intent===3?8+Math.floor(s.floor/2):0}
-function tax(){return s.enemy.intent===4?8+2*s.floor:0}
-function erode(){return s.turn>=11?12+(s.turn+1)*2:0}
-function stake(){return Math.ceil((18+s.floor*3)*(s.job===1?.8:1))}
-function flipBet(){if(s.phase==='battle'&&!s.spentDiceBet&&s.gold>=stake()){s.diceBet=!s.diceBet;render()}}
-function totals(as=s.assign){
- let dmg=0,block=0,coins=0,seen=[],types=new Set(as);
- s.dice.forEach((d,i)=>{if(as[i]===0){
-   dmg+=Math.floor(attack()*.20)+d*2+(has('blood')?3:0);if(has('twins')&&seen.includes(d))dmg+=12;seen.push(d)
- }else if(as[i]===1)block+=d*3+(has('ward')?3:0);
- else coins+=d*2+(d===6&&has('goldDie')?12:0)+(s.turn===0&&has('wind')?5:0)});
- if(seen.length&&s.turn===0&&has('first'))dmg+=15;
- if(types.size===3&&has('trio')){dmg+=12;block+=5}
- if(types.has(1)&&types.has(2)&&has('scale'))coins+=7;
- const p=plating(),bonus=seen.length?12+s.floor*2+Math.floor(s.weapon*1.4)+(s.floor>=11&&has('seal')?15:0):0;
- const odds=seen.length?clamp(1+Math.floor(Math.max(...seen)/2)+(s.job===1?1:0)+(has('luck')?1:0),1,5):0;
- return [Math.max(0,dmg-p),block,coins,odds,Math.max(0,dmg+bonus-p),Math.max(0,dmg+(has('dice')?Math.floor(bonus*.35):0)-p)]
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#141219"><title>賭博迷宮｜盾押しの罠</title>
+<style>
+:root{color-scheme:dark;--bg:#141219;--panel:#211c29;--edge:#45384e;--ink:#f0e7de;--dim:#c1afc6;--gold:#f2ce85;--safe:#82e1bf;--warn:#ffacac}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#322236,var(--bg) 490px);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main{max-width:500px;margin:auto;padding:14px 14px calc(24px + env(safe-area-inset-bottom))}header{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1px solid var(--edge);padding-bottom:9px;margin-bottom:12px}h1{font-size:26px;letter-spacing:.14em;margin:0;color:var(--gold)}h2{font-size:18px;margin:0}.eyebrow{color:var(--dim);font-size:11px;letter-spacing:.1em}.muted,small{color:var(--dim)}p{margin:.45em 0}.panel{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px;margin-bottom:9px}.flex{display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:space-between}.chip{display:inline-block;padding:2px 7px;background:#15111b;border:1px solid var(--edge);border-radius:999px;font-size:12px}.gold{color:var(--gold)}.red{color:var(--warn)}.green{color:var(--safe)}
+button{font:inherit;color:var(--ink);background:#302639;border:1px solid #695372;border-radius:9px;cursor:pointer;touch-action:manipulation;padding:10px 12px;min-height:43px}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:2px solid #fff1b5;outline-offset:1px}button b{color:var(--gold)}button small{display:block;font-size:12px}button[aria-pressed=true]{background:#493b37;border-color:var(--gold)}.wide{width:100%;text-align:left;margin-top:6px}.primary{background:#513942;border-color:#c99784}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;max-width:340px;margin:7px auto}.tile{position:relative;min-height:0;padding:0;aspect-ratio:1;display:grid;place-items:center;border-radius:7px;background:#2a2232;border:1px solid #42364c;font-weight:800;font-size:clamp(13px,4vw,22px);line-height:1}.tile:disabled{opacity:1;cursor:default}.tile.wall{background:repeating-linear-gradient(135deg,#3d3743 0px,#3d3743 5px,#292430 5px,#292430 10px);color:#b8adbe}.tile.risk{background:repeating-linear-gradient(135deg,#5a2c3a 0px,#5a2c3a 5px,#472535 5px,#472535 10px);color:#ffd2cf}.tile.reach{border:1px dashed #8bdbbc}.tile.marked{border:2px solid var(--gold);background:#51412e;box-shadow:inset 0 0 0 2px #18131c}.tile .haz{position:absolute;bottom:3px;right:4px;font-size:10px;color:#ffc4c4}.tile .who{color:#fff3df}.tile .you{color:#c1ffeb}.legend{font-size:11px;text-align:center;color:var(--dim)}.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.choices button{min-width:0;text-align:left;padding:6px 8px}.choices small{font-size:12px}.bar{height:6px;border-radius:8px;overflow:hidden;background:#3b2b41;margin:4px 0 7px}.bar i{display:block;height:100%;background:#d67986}.bar.hp i{background:#72c2a2}.report{font-size:12px;color:var(--dim);min-height:1.5em}.hint{font-size:12px;color:var(--dim);margin-top:2px}.tight{padding:9px 12px}.smallbutton{font-size:12px;padding:5px 8px;min-height:36px}.topstats{font-size:13px}details{margin:6px 0}summary{cursor:pointer;color:var(--gold)}footer{text-align:center;color:var(--dim);font-size:11px}strong{color:var(--gold)}
+@media(max-width:365px){main{padding-left:9px;padding-right:9px}.panel{padding:9px}.grid{max-width:275px}}
+</style><link rel="stylesheet" href="v07-art.css"><style>
+.battle-scene{height:190px;background:#1c1420 url("duel.webp") center 53%/cover no-repeat;border-radius:8px;margin:-4px -4px 10px;border:1px solid #635043;box-shadow:inset 0 -15px 25px #21192388}
+.arena .battle-scene{height:84px;margin:-4px -4px 6px;background-position:center 53%}
+.grid{position:relative;isolation:isolate}
+.tile .thorn{position:absolute;left:3px;bottom:2px;font-size:10px;color:#f7aeff;text-shadow:0 1px 3px #100017;z-index:3}
+.tile.spikes:not(.risk){background:repeating-linear-gradient(45deg,#2c2639 0px,#2c2639 5px,#392b46 5px,#392b46 10px)}
+.tile.push-target{outline:2px solid #e7adfa;outline-offset:-3px}
+.head-art{display:inline-block;height:1.5em;width:1.5em;vertical-align:-.35em;margin-right:.3em}
+.head-art svg{height:100%;width:100%}
+.gear-button>small{margin-left:2.45rem}
+.fighter-motion{display:grid;width:100%;height:100%;place-items:center;animation:dash .28s cubic-bezier(.08,.7,.25,1) both}
+@keyframes dash{from{transform:translate(var(--mx),var(--my));opacity:.72}to{transform:translate(0,0);opacity:1}}
+.victory-stripe{animation:victory .42s ease-out both;border:1px solid #be945a;border-radius:7px;margin-bottom:9px;padding:5px 10px;background:linear-gradient(105deg,#5b4036,#2e2630);color:#ffe1a0;letter-spacing:.15em}
+.victory-stripe b{letter-spacing:0;font-size:12px;color:#ffd4b2;margin-left:6px}
+@keyframes victory{from{opacity:.4;background-color:#ffe0ad}to{opacity:1}}
+.grid .burst{position:absolute;z-index:10;transform:translate(-50%,-50%);pointer-events:none;font-weight:900;white-space:nowrap;color:#fff7c8;font-size:23px;text-shadow:0 0 5px #1b1118,0 0 9px #7d3829;animation:burst .58s ease-out both;}
+.grid .slash::before{content:"";width:52px;height:19px;border-bottom:4px solid #ffe6ad;border-radius:50%;position:absolute;left:-16px;top:0;transform:rotate(-36deg);filter:drop-shadow(0 0 4px #fff395)}
+.grid .parry{font-size:32px;color:#b9ffee}
+.grid .injury{color:#ffb6bc;animation-name:recoil}
+@keyframes burst{0%{opacity:0}18%{opacity:1;transform:translate(-50%,-60%) scale(1.16)}75%{opacity:.9}100%{opacity:0;transform:translate(-50%,-110%) scale(.96)}}
+@keyframes recoil{0%{opacity:0}18%{opacity:1;transform:translate(-35%,-36%)}75%{opacity:.9}100%{opacity:0;transform:translate(-25%,-90%)}}
+@media(prefers-reduced-motion:reduce){.grid .burst{display:none;animation:none}.fighter-motion,.victory-stripe{animation:none}}
+</style><link rel="stylesheet" href="v08-mobile.css"></head><body><main><header><div><div class="eyebrow">THE WAGER DUNGEON</div><h1>賭博迷宮</h1></div><span class="chip">v0.9 盾押しの罠</span></header><div id="app"></div><footer>ゲーム内コインのみ ・ v0.6の進行を引き継ぎ</footer></main>
+<script src="v07-art.js"></script><script>
+'use strict';
+// Rules are deterministic. Nothing in this script requests a network connection.
+const KEY='wager-dungeon-tactics-06', MAXHP=30, N=5, CELLS=Array.from({length:N*N},(_,i)=>i);
+const LEGACY={
+ bare:{cut:4,block:4,reach:2,pierce:3,price:1},
+ shield:{cut:4,block:5,reach:2,pierce:2,price:1},
+ fang:{cut:5,block:4,reach:2,pierce:3,price:2},
+ pole:{cut:3,block:4,reach:3,pierce:3,price:1}
+};
+const W={
+ bare:{...LEGACY.bare,name:'旅剣',signature:'崩し',focusCost:2,info:'隣接して崩し。敵の溜め斬りを中断する。'},
+ shield:{...LEGACY.shield,name:'盾剣',signature:'盾押し',focusCost:2,info:'敵を1マス押す。通常の防御が強いが、長突きは弱い。'},
+ fang:{...LEGACY.fang,name:'戦斧',signature:'粉砕',focusCost:3,info:'鉄壁を無視して6ダメージ。気力の消費が大きい。'},
+ pole:{...LEGACY.pole,name:'長槍',signature:'槍構え',focusCost:2,info:'直線3マスから追跡・飛びかかりを止める。斬撃は弱い。'}
+};
+const modern=g=>(g.rules||0)>=7;
+const gear=g=>modern(g)?W[g.relic]:{...LEGACY[g.relic],signature:'崩し',focusCost:2};
+const EN={
+ gate:{name:'門番',icon:'門',hp:11,hit:5,e:7,p:17,walls:[],pattern:['sweep','line','sweep','charge'],text:'近いマスを薙ぎ払う。強攻撃は崩せる。'},
+ duelist:{name:'回廊の剣士',icon:'剣',hp:14,hit:6,e:7,p:22,walls:[6,16,8,18],pattern:['line','sweep','charge','line'],text:'縦横の列を狙う。隣の列から長突きが届く。'},
+ oracle:{name:'赤紋の術師',icon:'紋',hp:13,hit:6,e:8,p:21,walls:[6,13,16],pattern:['rune','cross','rune','charge'],text:'あなたがいたマスを中心に爆ぜる。角から近づけ。'},
+ knight:{name:'鉄壁の騎士',icon:'盾',hp:16,hit:6,e:6,p:18,walls:[7,17],pattern:['ward','charge','sweep','line'],text:'構えている間は攻撃を3軽減。崩しで無視できる。'},
+ hound:{name:'猟犬',icon:'牙',hp:16,hit:7,e:2,p:22,walls:[10,12,14],pattern:['hunt','bite','hunt','sweep','bite'],text:'2マス追い、次に飛びかかる。近場で待ち伏せもできる。'},
+ moa:{name:'断崖の鳥',icon:'羽',hp:17,hit:7,e:3,p:21,walls:[6,7,13,17,18],pattern:['line','rune','hunt','charge'],text:'柱の切れ目を使い、列攻撃と呪印を避ける。'},
+ judge:{name:'賭博王',icon:'王',hp:23,hit:7,e:7,p:17,walls:[5,9,15,19],pattern:['cross','charge','ward','rune','sweep'],text:'十字攻撃と呪印を使い分ける。HP半分以下で打撃+1。'}
+};
+EN.warden={name:'罠番',icon:'罠',hp:18,hit:6,e:7,p:21,walls:[6,8,16,18],pattern:['line','hunt','sweep','charge','ward'],text:'細い通路が分かれる。正面で構えるか、トゲへ押し込むか。'};
+const SPIKES={gate:[2],duelist:[2,12],oracle:[7,18],knight:[1,11],hound:[7,17],moa:[8,16],warden:[2,14,17],judge:[2,12,22]};
+const spikes=g=>modern(g)?(SPIKES[g.foe]||[]):[];
+const ROOMS=[['gate'],['duelist','oracle'],['knight','hound'],['moa','warden'],['judge']];
+const ATT={
+ sweep:{name:'薙ぎ払い',info:'敵と上下左右で接するマス'},line:{name:'列斬り',info:'縦か横の一列。柱の先には届かない'},
+ rune:{name:'爆ぜる呪印',info:'あなたがいたマスと、その上下左右'},cross:{name:'十字斬り',info:'敵を中心とした縦横。柱で止まる'},
+ charge:{name:'溜め斬り',info:'強攻撃。旅剣の崩しや、盾で押し出すと止められる'},bite:{name:'飛びかかり',info:'あなたがいたマスに攻撃'},
+ ward:{name:'鉄壁の構え',info:'このターンは被ダメージを3軽減。崩しは軽減無視'},
+ hunt:{name:'追跡',info:'攻撃せず、あなたに近づく'}
+};
+const contracts={
+ quick:{name:'速攻の賭け',cost:3,bonus:6},clean:{name:'堅守の賭け',cost:2,bonus:4},lure:{name:'誘導の賭け',cost:2,bonus:8}
+};
+const SEALS_V8=Object.freeze([11]), SEALS_V9=Object.freeze([11,13]), NO_SEALS=Object.freeze([]);
+const seals=g=>g.foe!=='warden'||g.wager!=='lure'||!(g.rules>=8)?NO_SEALS:g.rules>=9?SEALS_V9:SEALS_V8;
+const names={cut:'斬撃',pierce:'長突き',break:'崩し',guard:'防御'};
+const xy=i=>[i%N,Math.floor(i/N)];
+function distance(a,b){const [x,y]=xy(a),[u,v]=xy(b);return Math.abs(x-u)+Math.abs(y-v)}
+function adj(i){const [x,y]=xy(i);return [x>0?i-1:-1,x<N-1?i+1:-1,y>0?i-N:-1,y<N-1?i+N:-1].filter(x=>x>=0)}
+function pass(a,b,walls){return !walls.includes(b)&&adj(a).includes(b)}
+function path(from,to,walls){
+ const q=[[from]];const seen=new Set([from]);for(let i=0;i<q.length;i++){const row=q[i],v=row.at(-1);if(v===to)return row;for(const n of adj(v)){if(!seen.has(n)&&!walls.includes(n)){seen.add(n);q.push([...row,n])}}}return null
 }
-function damageIncoming(d){const e=s.enemy;return incoming()+(s.floor===20&&e.hp>e.max/2&&e.hp-d<=e.max/2?5:0)}
-function forecast(d,b){return d>=s.enemy.hp?0:Math.max(0,damageIncoming(d)-b)+erode()}
-function act(a){
- if(s.phase!=='battle')return;
- if(a==='potion'){if(!s.potions||s.hp===s.max)return;s.potions--;heal((s.job===2?44:32)+(has('cup')?20:0));render();return}
- const e=s.enemy;let [damage,block,coins,odds,high,low]=totals();
- if(s.diceBet&&odds&&!s.spentDiceBet&&s.gold>=stake()){
-   const cost=stake();s.gold-=cost;s.spentDiceBet=true;
-   const die=1+rnd(6),hit=die<=odds;damage=hit?high:low;
-   if(hit&&has('mask'))s.gold+=Math.floor(cost/2);
-   if(!hit&&has('crown'))block+=12;
-   log('賭けダイス：'+die+(hit?' ／ 的中！':' ／ 外れ'));
+function ray(i,dx,dy,wall){let [x,y]=xy(i);const found=[];for(x+=dx,y+=dy;x>=0&&x<N&&y>=0&&y<N;x+=dx,y+=dy){const p=x+y*N;if(wall.includes(p))break;found.push(p)}return found}
+function threat(g){
+ const e=EN[g.foe],p=g.p,v=g.e;let k=e.pattern[(g.turn-1)%e.pattern.length],area=[],hit=e.hit+(g.foe==='judge'&&g.ehp<=11?1:0);
+ if(distance(p,v)>=4&&g.turn%2===0&&k!=='ward'&&k!=='hunt'&&k!=='rune')k='hunt';
+ if(k==='sweep')area=adj(v);
+ if(k==='bite')area=[p];
+ if(k==='rune')area=[p,...adj(p)];
+ if(k==='charge'){area=CELLS.filter(x=>distance(x,v)<=2&&x!==v);hit+=2}
+ if(k==='line'||k==='cross'){
+   const [x,y]=xy(v),[u,w]=xy(p);const dirs=k==='cross'?[[1,0],[-1,0],[0,1],[0,-1]]:Math.abs(u-x)>=Math.abs(w-y)?[[Math.sign(u-x),0]]:[[0,Math.sign(w-y)]];
+   area=dirs.filter(([dx,dy])=>dx||dy).flatMap(([dx,dy])=>ray(v,dx,dy,e.walls));
  }
- s.diceBet=false;e.hp-=damage;s.gold+=coins;
- if(damage)log(damage+'ダメージ');
- if(e.hp<=0){win();render();return}
- const loss=Math.max(0,incoming()-block), levy=loss?Math.min(s.gold,tax()):0;
- s.gold-=levy;hurt(loss);log('敵から'+loss+'ダメージ / '+coins+'G'+(levy?' ／ 徴収 '+levy+'G':''));
- if(!loss&&block>0&&has('shield'))heal(4);
- if(s.phase==='battle'&&erode()){hurt(erode());log('深淵の侵食！')}
- if(s.phase==='battle'){s.turn++;setIntent();roll()}render()
+ return {k,area:area.filter(x=>!e.walls.includes(x)),hit:k==='hunt'||k==='ward'?0:hit}
 }
-function quick(mode){if(s.phase!=='battle')return;s.assign=mode===0?[0,0,0]:mode===1?s.dice.map((v,i)=>i===s.dice.indexOf(Math.max(...s.dice))?1:0):[0,1,2];render()}
-function hasEvent(){return s.floor%5!==0&&(s.floor%3===0||s.extraEvent)}function eventRoom(){if(s.phase!=='route'||!hasEvent())return;s.phase='event';s.event=rnd(4);render()}
-function eventPick(i){if(s.phase!=='event')return;if(s.event===0){if(i===0){hurt(18);if(s.phase!=='dead'){s.gold+=65;log('血の祭壇：65G獲得')}}else heal(12)}else if(s.event===1){if(i===0&&s.gold>=35){s.gold-=35;let pool=relics.filter(r=>!has(r[2]));if(pool.length&&rnd(100)<65){let r=pool[rnd(pool.length)];acquire(r[2]);log(r[0]+'獲得')}else log('宝箱は空だった')}else heal(8)}else if(s.event===2){if(i===0){let cost=Math.min(12,s.max-30);if(cost<1)return;s.max-=cost;s.hp=Math.min(s.hp,s.max);s.weapon+=2;log('最大HP'+cost+'と引き換えに武器+2')}else s.gold+=20}else{if(i===0){if(!s.potions)return;s.potions--;s.gold+=35+s.floor*4;log('飢えた商人：回復薬を売却')}else heal(10)}if(s.phase!=='dead'){if(has('compass'))heal(6);s.phase='camp'}render()}
-function next(){if(s.phase!=='camp'||s.floor>=20)return;s.floor++;s.phase='route';s.wager=0;s.forged=false;s.chestOpened=false;s.extraEvent=s.floor>3&&s.floor%3!==0&&s.floor%5!==0&&rnd(100)<30;render()}function forgeCost(){return Math.ceil((42+s.weapon*16+(s.floor>=11?14:0))*(has('hammer')?.9:1))}function safeCost(){return Math.ceil((54+s.weapon*22)*(has('hammer')?.9:1))}function forgeChance(){return Math.min(78,(s.floor>=11?37:40)+(has('star')?5:0)+s.streak*(has('forgeRing')?16:12))}function shop(a){if(s.phase!=='camp')return;if(a==='heal'&&s.gold>=35&&s.hp<s.max){s.gold-=35;heal(45);log('HP回復')}if(a==='potion'&&s.gold>=25){s.gold-=25;s.potions++;log('回復薬購入')}if(a==='upgrade'&&!s.forged&&s.gold>=safeCost()){s.gold-=safeCost();s.forged=true;s.weapon++;log('武器強化成功')}if(a==='gamble'&&!s.forged&&s.gold>=forgeCost()){s.gold-=forgeCost();s.forged=true;if(rnd(100)<forgeChance()){let gain=forgeGain();s.weapon+=gain;s.streak=0;log('大成功！武器+'+gain)}else{const loss=forgeLoss();s.weapon-=loss;s.streak++;log('強化失敗：'+(loss?'武器-'+loss:'武器は維持')+'。次回の成功率上昇')}}if(a==='chest'&&!s.chestOpened&&s.gold>=chestCost()){let options=randomChoices(3);if(options.length){s.gold-=chestCost();s.chestOpened=true;s.choices=options;s.phase='chest'}}render()}function betLimit(){return Math.min(s.gold,40+s.floor*8)}function bet(n){if(s.phase!=='camp'||s.wager>=1||s.gold<n||n<=0||n>betLimit())return;s.wager++;if(rnd(100)<casinoChance()){let profit=n+(has('contract')?Math.floor(n*.2):0);s.gold+=profit;log(`賭博勝利！ +${profit}G`)}else{s.gold-=n;log(`賭博敗北… -${n}G`)}render()}function choose(k){if(!['reward','chest'].includes(s.phase)||(k!=='none'&&!s.choices.includes(k))||(k==='none'&&s.phase==='chest'))return;if(k!=='none'&&!has(k)){acquire(k);log(relics.find(r=>r[2]===k)[0]+'を獲得！')}s.phase='camp';render()}function btn(title,sub,code,disabled=false,cls=''){return `<button class="${cls}" ${disabled?'disabled':''} onclick="${code}"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</button>`}function render(){if(!s){app.innerHTML=`<section><h2>運命を賭けろ。</h2><p>20階の迷宮を攻略する、1周完結型RPG。戦闘で稼ぎ、賭けで増やし、装備を育てて賭博王を倒せ。</p>${classes.map((c,i)=>btn(c[1]+' '+c[0],`HP ${c[2]} / 攻撃 ${c[3]} ・ ${c[5]}`,`start(${i})`)).join('')}</section><section><details><summary>遊び方</summary>5階ごとにボス。ダイスを攻撃・防御・資金に割り振る。戦闘後は商店と賭博場を利用可能。HPが0になると終了。v0.5の進行は端末内に自動保存（旧版とは別枠）。戦闘ごとに一度、ゴールドを賭けて追加ダメージを狙えます。</details><p class="gold">最高到達 ${readRecord().floor||0}階 ／ 制覇 ${readRecord().clears||0}回</p></section>`;return}if(s.phase==='dead'||s.phase==='clear')recordEnd();save();let h=`<section><div class="progress">${'◆'.repeat(Math.ceil(s.floor/5))}${'◇'.repeat(4-Math.ceil(s.floor/5))}　${s.floor} / 20 F</div><div class="stats"><div class="stat">HP<b>${s.hp}/${s.max}</b></div><div class="stat">GOLD<b>${s.gold} G</b></div><div class="stat">攻撃 / 防御<b>${attack()} / ${defense()}</b></div></div><div class="bar"><i style="width:${s.hp/s.max*100}%"></i></div><small>${classes[s.job][0]}　武器+${s.weapon}　回復薬×${s.potions}</small><div>${relics.filter(r=>has(r[2])).map(r=>`<span class="pill" title="${r[1]}">${r[0]}</span>`).join('')}</div></section>`;if(s.phase==='route'){h+=`<section><h2>${s.floor}階：${s.floor%5===0?'ボスの扉':'進む道を選べ'}</h2>${btn(s.floor%5===0?'👹 ボスに挑む':'⚔️ 通常戦闘','標準の敵・標準報酬','battle()')}${s.floor%5!==0?btn('☠️ 賞金首','強敵・追加報酬55G','battle(true)',false,'danger')+(hasEvent()?btn('❔ 謎の部屋','戦闘を避け、契約や宝箱に挑む','eventRoom()'):''):''}</section>`}if(s.phase==='event'){let names=['血の祭壇','封印された宝箱','悪魔の契約','飢えた商人'],opts=[['HP18を捧げて65G','HP12回復'],['35Gで宝箱を開く（65%で遺物）','HP8回復'],['最大HP'+Math.min(12,s.max-30)+'と引き換えに武器+2','20Gを受け取る'],['回復薬1個を'+(35+s.floor*4)+'Gで売る','HP10回復']];h+=`<section><h2>${names[s.event]}</h2>${opts[s.event].map((o,i)=>btn(o,'',`eventPick(${i})`,i===0&&((s.event===1&&(s.gold<35||relics.every(r=>has(r[2]))))||(s.event===2&&s.max<=30)||(s.event===3&&!s.potions)))).join('')}</section>`}if(s.phase==='battle'){let e=s.enemy,[d,b,g,p,hi,lo]=totals(),armed=s.diceBet&&p&&!s.spentDiceBet;h+=`<section class="enemy"><div class="sprite">${e.icon}</div><h2>${e.name}</h2>HP ${Math.max(0,e.hp)} / ${e.max}<div class="bar"><i style="width:${Math.max(0,e.hp/e.max*100)}%"></i></div><span class="gold">${intents[e.intent]}：${incoming()}ダメージ${plating()?" ／ こちらの攻撃を"+plating()+"軽減":""}${tax()?" ／ 被弾で最大"+tax()+"G徴収":""}</span>${erode()?"<p>倒せないと侵食："+erode()+"ダメージ</p>":""}</section><section><h2>ダイスを割り振る</h2><small>タップで攻撃 → 防御 → 資金に切替</small><div class="row">${s.dice.map((v,i)=>btn('⚀⚁⚂⚃⚄⚅'[v-1]+' '+v,['⚔ 攻撃','🛡 防御','◇ 資金'][s.assign[i]],'assign('+i+')',false,['attack-die','block-die','coin-die'][s.assign[i]])).join('')}</div><div class="row">${s.dice.map((v,i)=>btn('振り直し','','reroll('+i+')',!s.rerolls)).join('')}</div><div class="row quick">${["全て攻撃","最大の目を防御","1つずつ"].map((t,i)=>btn(t,"","quick("+i+")")).join("")}</div><p>振り直し残り ${s.rerolls}　ターン ${s.turn+1}</p><div class="stats"><div class="stat">攻撃<b>${d}</b></div><div class="stat">防御<b>${b}</b></div><div class="stat">資金<b>${g}G</b></div></div>${btn(armed?"🎲 賭けを取り消す":"🎲 ダイスを賭ける",s.spentDiceBet?"この戦闘では使用済み":stake()+"G ／ "+(p?"成功 "+p+"/6："+hi+"ダメージ、失敗："+lo:"攻撃にダイスを割り振ると使える"),"flipBet()",s.spentDiceBet||s.gold<stake()||(!p&&!s.diceBet),armed?"is-armed":"danger")}${btn(armed?"賭けを含めて行動確定":"行動確定",armed?"被害予測：成功 "+forecast(hi,b)+" ／ 失敗 "+forecast(lo,b+(has("crown")?12:0)):"予想被害 "+forecast(d,b),"act(\'resolve\')")}${btn('回復薬','ターン消費なし','act(\'potion\')',!s.potions||s.hp===s.max)}</section>`}if(s.phase==='reward'||s.phase==='chest'){h+=`<section><h2>${s.phase==='reward'?'ボス撃破':'闇商人の宝箱'}：遺物を選択</h2>${relics.filter(r=>s.choices.includes(r[2])).map(r=>btn(r[0],r[1],`choose('${r[2]}')`)).join('')}${s.phase==='reward'?btn('受け取らず進む','',"choose('none')"):''}</section>`}if(s.phase==='camp'){h+=`<section><h2>🔥 休息所</h2><small>武器強化は各階でどちらか1回のみ：${s.forged?'使用済み':'未使用'}</small>${btn('次の階へ →','休息所には戻れない','next()')}${btn('🧪 HP45回復','35G','shop(\'heal\')',s.gold<35||s.hp===s.max)}${btn('回復薬を購入','25G','shop(\'potion\')',s.gold<25)}${btn('武器を確実に強化',`${safeCost()}G・武器+1・成功率100%`,'shop(\'upgrade\')',s.forged||s.gold<safeCost())}${btn('危険な武器強化',`${forgeCost()}G・${forgeChance()}%で+${forgeGain()} / 失敗：${forgeLoss()?'武器-'+forgeLoss():'武器維持'}・次回成功率アップ`,'shop(\'gamble\')',s.forged||s.gold<forgeCost(),'danger')}${btn('🎁 闇商人の宝箱',`${chestCost()}G・未所持の最大3種から選ぶ（所持${s.relics.length}個）`,'shop(\'chest\')',s.chestOpened||s.gold<chestCost()||relics.every(r=>has(r[2])))}</section><section><h2>🎲 賭博場</h2><small>勝率 ${casinoChance()}%・勝利で賭け金の${has('contract')?120:100}%の利益 / 残り ${1-s.wager}回</small><div class="row">${[25,50,100].map(n=>btn(n+'G','',`bet(${n})`,s.gold<n||n>betLimit()||s.wager>=1)).join('')}</div>${btn('上限ベット',`${betLimit()}Gを賭ける`,'bet(betLimit())',s.gold<=0||s.wager>=1,'danger')}</section>`}if(['dead','clear'].includes(s.phase)){h+=`<section><h2>${s.phase==='clear'?'👑 迷宮制覇！':'☠️ GAME OVER'}</h2><p>到達階：${s.floor}　所持金：${s.gold}G</p><p>スコア：${s.floor*100+s.gold+s.weapon*30+s.relics.filter(k=>k!=='none').length*80}</p>${btn('新たな挑戦','職業選択へ','reset()')}</section>`}h+=`<section><h2>冒険の記録</h2><div class="log">${s.log.join('\n')}</div></section><details><summary>所持遺物の効果・設定</summary>${relics.filter(r=>has(r[2])).map(r=>`<p>${r[0]}：${r[1]}</p>`).join('')}${btn('最初からやり直す','現在の冒険を破棄','if(confirm(\'冒険を破棄しますか？\'))reset()')}</details>`;app.innerHTML=h}function reset(){s=null;try{localStorage.removeItem(key)}catch(e){}render()}render();</script></body></html>
+function moves(g){return [g.p,...adj(g.p).filter(x=>x!==g.e&&!EN[g.foe].walls.includes(x))]}
+function knockback(from,enemy,walls){
+ const [a,b]=xy(from),[x,y]=xy(enemy),u=x+(x-a),v=y+(y-b);
+ if(u<0||v<0||u>=N||v>=N||walls.includes(u+v*N))return enemy;
+ return u+v*N
+}
+function straight(from,to,walls,range){
+ const [x,y]=xy(from),[u,v]=xy(to);
+ return (x===u||y===v)&&distance(from,to)<=range&&ray(from,Math.sign(u-x),Math.sign(v-y),walls).includes(to)
+}
+function preview(g,to,action){
+ if(!moves(g).includes(to)||!Object.hasOwn(names,action))return null;
+ const w=gear(g),e=EN[g.foe],t=threat(g),near=distance(to,g.e)===1;
+ const route=action==='pierce'?path(to,g.e,e.walls):null;
+ const spec=action==='break',style=spec&&modern(g)?g.relic:'bare';
+ const cost=spec?w.focusCost:action==='pierce'?w.price:0;
+ if(g.focus<cost||(action==='cut'&&!near)||(spec&&(style==='pole'?!straight(to,g.e,e.walls,3):!near))||(action==='pierce'&&(!route||route.length-1>w.reach)))return null;
+ const target=style==='shield'?knockback(to,g.e,e.walls):g.e, pushed=target!==g.e;
+ const trap=spikes(g), ontoSpikes=pushed&&trap.includes(target);
+ const exposed=(pushed&&t.k==='sweep'?adj(target):t.area).includes(to), hit=exposed?t.hit:0;
+ const stun=spec&&((style==='bare'&&t.k==='charge')||(style==='pole'&&(t.k==='hunt'||t.k==='bite'))||(pushed&&t.k==='charge'));
+ const defense=action==='guard'?w.block:style==='shield'?3:0;
+ const specDmg=style==='shield'?(pushed?2:3):style==='fang'?6:style==='pole'?4:5;
+ const raw=action==='cut'?w.cut:action==='pierce'?w.pierce:spec?specDmg:hit&&near?2:0;
+ const armor=t.k==='ward'&&(!spec||style==='shield'||style==='pole')?3:0;
+ const damage=Math.max(0,raw-armor)+(ontoSpikes?3:0);
+ const win=damage>=g.ehp,wait=g.turn>=8?Math.min(7,g.turn-6):0;
+ const dealt=win||stun?0:Math.max(0,hit-defense);
+ const terrain=trap.includes(to)?2:0, loss=dealt+(win?0:wait)+terrain;
+ const gain=action==='guard'?2:action==='cut'?1:0;
+ const walk=t.k==='hunt'&&!win&&!stun&&!pushed;
+ let after=target;
+ if(walk){const route=path(target,to,e.walls),len=g.foe==='hound'?2:1;if(route&&route.length>2)after=route[Math.min(len,route.length-2)]}
+ const activates=!g.sealed&&seals(g).includes(after);
+ return {to,action,damage,loss,dealt,terrain,bleed:win?0:wait,win,stun,target,pushed,ontoSpikes,focus:Math.min(4,g.focus-cost+gain),walk,after,activates}
+}
+function step(g,to,action){
+ const x=preview(g,to,action);if(!x)return null;
+ const play={...g,p:to,e:x.after,sealed:!!g.sealed||x.activates,...(x.activates&&g.rules>=9?{sealAt:x.after}:{}),ehp:Math.max(0,g.ehp-x.damage),hp:Math.max(0,g.hp-x.loss),focus:x.focus,roundLoss:g.roundLoss+x.loss,turn:g.turn+1};
+ return [play,x]
+}
+const fresh=()=>({phase:'rest',level:0,hp:MAXHP,coins:6,relic:'bare',wager:'none',rested:false,total:0,paid:0,log:'まずは門番。赤いマスを見てから動こう。'});
+function encounter(g,foe){
+ const e=EN[foe];return {...g,phase:'battle',rules:9,sealed:false,sealAt:null,foe,p:e.p,e:e.e,ehp:e.hp,focus:2,turn:1,roundLoss:0,log:'敵の攻撃範囲は、今のターンが終わるまで動かない。'};
+}
+const goals={gate:[5,0],duelist:[6,1],oracle:[6,6],knight:[7,3],hound:[6,1],moa:[8,11],judge:[8,15],warden:[7,7]};
+const rule=(id,k)=>k==='lure'?'敵を水色の封印床どちらかに乗せて勝利':k==='quick'?goals[id][0]+'手以内に勝利':'この戦闘の被害'+goals[id][1]+'以下で勝利';
+function resolve(g,to,action){
+ const pair=step(g,to,action);if(!pair)return null;
+ const [o,x]=pair;
+ o.log=[x.damage?'敵に '+x.damage:'',x.stun?'敵の行動を中断':'',x.ontoSpikes?'トゲへ押し込んだ':x.pushed?'敵を押した':'',x.walk&&x.after!==g.e?'敵が接近':'',x.activates?'封印床を起動':'',x.loss?'HP −'+x.loss:x.win?'':'被害なし',x.terrain?'（トゲ −'+x.terrain+'）':'',x.bleed?'（長期戦 −'+x.bleed+'）':''].filter(Boolean).join(' ／ ');
+ if(o.hp<=0){o.phase='dead';return o}
+ if(!x.win)return o;
+ const contract=contracts[g.wager],ok=contract&&(g.wager==='lure'?o.sealed:g.wager==='quick'?g.turn<=goals[g.foe][0]:o.roundLoss<=goals[g.foe][1]);
+ o.total+=g.turn;o.coins+=3+(ok?contract.cost+contract.bonus:0);o.paid+=ok?1:0;
+ o.level++;o.hp=Math.min(MAXHP,o.hp+2);
+ o.phase=o.level>=ROOMS.length?'clear':'rest';
+ o.log='勝利。HP＋2・3G獲得。'+(contract?(ok?' 賭け成功：元金＋'+contract.bonus+'Gを回収。':' 賭け失敗：掛け金は戻らない。'):'');
+ o.rested=false;o.wager='none';return o;
+}
+let s=null,pick=null,option='none',target=null,message='',impact=null;
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&saved.hp>=0&&saved.level>=0&&saved.level<=ROOMS.length&&W[saved.relic]&&['rest','battle','dead','clear'].includes(saved.phase)&&(saved.phase!=='battle'||EN[saved.foe]))s=saved}catch{}
+const app=document.getElementById('app');
+const save=()=>{try{if(s)localStorage.setItem(KEY,JSON.stringify(s));else localStorage.removeItem(KEY)}catch{}};
+const btn=(label,cmd,{sub='',extra='',disabled=false,pressed}={})=>'<button type="button" class="'+extra+'" data-do="'+cmd+'"'+(disabled?' disabled':'')+(pressed!==undefined?' aria-pressed="'+pressed+'"':'')+'><b>'+label+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</button>';
+const sprite=(id,style)=>typeof art==='function'?'<span aria-hidden="true" class="'+style+'">'+art(id)+'</span>':id==='hero'?'自':'';
+const motion=(spriteMarkup,from,to)=>{
+ if(from===undefined||from===to)return spriteMarkup;
+ return '<span class="fighter-motion" style="--mx:'+((from%5-to%5)*105)+'%;--my:'+((Math.floor(from/5)-Math.floor(to/5))*105)+'%">'+spriteMarkup+'</span>';
+};
+const pos=i=>'left:'+((i%5+.5)*20)+'%;top:'+((Math.floor(i/5)+.5)*20)+'%';
+function effects(x){
+ if(!x)return '';
+ return (x.damage?'<span class="burst slash" style="'+pos(x.target)+'">−'+x.damage+'</span>':'')+(x.action==='guard'||x.action==='break'&&x.pushed?'<span class="burst parry" style="'+pos(x.to)+'">✦</span>':'')+(x.loss?'<span class="burst injury" style="'+pos(x.to)+'">−'+x.loss+'</span>':'');
+}
+function battleScene(){return '<div class="battle-scene" aria-hidden="true"></div>'}
+function tracker(g){
+ if(g.wager==='lure')return '<span class="chip contract-tracker '+(g.sealed?'contract-done':'')+'">'+(g.sealed?'封印床 起動済み':'封印床へ誘導')+'</span>';
+ if(g.wager==='quick')return '<span class="chip gold">'+(g.turn>goals[g.foe][0]?'速攻：失敗':g.turn+' / '+goals[g.foe][0]+'手')+'</span>';
+ if(g.wager==='clean')return '<span class="chip gold">'+(g.roundLoss>goals[g.foe][1]?'堅守：失敗':'被害 '+g.roundLoss+' / '+goals[g.foe][1])+'</span>';
+ return '';
+}
+function render(){
+ app.dataset.phase=s?.phase||'title';
+ if(!s){app.innerHTML='<section class="panel hero-banner">'+battleScene()+'<div class="eyebrow">5 FIGHTS / NO RANDOM DROPS</div><h2>赤いマスを読め。</h2><p>攻撃される場所は見える。そこから逃げるか、盾で受けて反撃するか、やられる前に踏み込むか。</p><p class="hint">1マスまで移動してから技を一つ。武器の抽選なし、装備は一枠。賭けの成否は自分の立ち回りで決まる。</p>'+btn('迷宮へ入る','start',{extra:'wide primary'})+'</section>';return}
+ let h='<section class="panel tight"><div class="flex topstats"><b class="gold">'+(s.phase==='clear'?'踏破':Math.min(s.level+1,ROOMS.length)+' / '+ROOMS.length+' 戦')+'</b><span>HP <b>'+s.hp+' / '+MAXHP+'</b></span><span class="gold">'+s.coins+' G</span><span class="chip">'+W[s.relic].name+'</span></div><div class="bar hp" role="meter" aria-label="自分のHP" aria-valuemin="0" aria-valuenow="'+s.hp+'" aria-valuemax="'+MAXHP+'"><i style="width:'+s.hp/MAXHP*100+'%"></i></div><p class="report" aria-live="polite">'+s.log+'</p></section>';
+ if(impact?.win&&s.phase!=='dead')h+='<div class="victory-stripe" aria-hidden="true">勝利 <b>'+impact.damage+' ダメージ</b></div>';
+ if(s.phase==='rest'){
+   const foes=ROOMS[s.level], chosen=foes.includes(target)?target:foes[0];
+   h+='<section class="panel"><h2>次の相手'+(foes.length>1?'を選ぶ':'')+'</h2>';
+   if(foes.length>1){for(const foe of foes){const e=EN[foe];h+=btn(sprite(foe,'gear-art')+e.name,'target:'+foe,{sub:e.text,extra:'wide gear-button',pressed:foe===chosen})}}
+   else h+='<p class="hint">'+EN[chosen].name+'：'+EN[chosen].text+'</p>';
+   h+='<details'+(s.level>0||option!=='none'?' open':'')+'><summary>賭けを選ぶ（任意）</summary><p class="hint">掛け金は戦闘開始時に支払い。成功時のみ、元金＋利益を受け取る。</p>';
+   for(const k of (chosen==='warden'?['none','quick','clean','lure']:['none','quick','clean'])){const c=contracts[k];h+=btn(c?c.name:'賭けない','wager:'+k,{sub:c?(rule(chosen,k)+' ／ '+c.cost+'G → 利益'+c.bonus+'G'+(k==='lure'?'（追跡か盾押しで起動）':'')):'まずは敵の動きを見る',extra:'wide',disabled:!!c&&s.coins<c.cost,pressed:option===k})}
+   h+='</details>'+btn(EN[chosen].name+'に挑む','enter:'+chosen,{extra:'wide primary',sub:option==='none'?'賭けなし':contracts[option].name+'：'+rule(chosen,option)})+btn('傷を手当てする','heal',{sub:'3GでHP＋6。各戦闘の間に一度だけ。',extra:'wide',disabled:s.rested||s.coins<3||s.hp>=MAXHP})+'</section><section class="panel"><details'+(s.level<=1?' open':'')+'><summary>武器を持ち替える：'+W[s.relic].name+'</summary><p class="hint">交換は無料。常に一枠だけ。どれも長所と短所がある。</p>';
+   for(const [k,w] of Object.entries(W))h+=btn(sprite(k,'gear-art')+w.name,'relic:'+k,{sub:w.info,extra:'wide gear-button',pressed:s.relic===k});
+   h+='</details></section>'
+ }
+ if(s.phase==='battle'){
+   const e=EN[s.foe],t=threat(s),w=gear(s),to=pick===null?s.p:pick,available=moves(s),c=contracts[s.wager],trap=spikes(s),push=s.relic==='shield'?preview(s,to,'break'):null;
+   h+='<section class="panel tight arena" data-foe="'+s.foe+'">'+battleScene()+'<div class="flex"><h2>'+sprite(s.foe,'head-art')+e.name+' <span class="muted">'+s.ehp+'/'+e.hp+'</span></h2><span class="chip">'+s.turn+'手目 ・ 気力 '+s.focus+'/4</span></div><div class="bar"><i style="width:'+s.ehp/e.hp*100+'%"></i></div><div class="intent '+(t.hit?'':'friendly')+'"><div class="flex"><b class="'+(t.hit?'red':'gold')+'">次：'+ATT[t.k].name+(t.hit?' ・ '+t.hit+'ダメージ':'')+'</b>'+tracker(s)+'</div><small>'+ATT[t.k].info+(s.turn>=8?' ／ 消耗 '+Math.min(7,s.turn-6):'')+'</small></div><div class="grid" aria-label="戦闘盤">';
+   for(const i of CELLS){const danger=t.area.includes(i),reach=available.includes(i),wall=e.walls.includes(i),[x,y]=xy(i),thorn=trap.includes(i),landing=push?.pushed&&push.target===i,seal=seals(s).includes(i),done=seal&&s.sealed&&(s.rules<9||s.sealAt===i),goalPush=landing&&push.activates;
+    const classes=['tile',wall?'wall':'',danger?'risk':'',reach?'reach':'',to===i?'marked':'',thorn?'spikes':'',landing?'push-target':'',seal?(done?'seal seal-done':goalPush?'seal seal-push':'seal'):''].join(' ');
+    h+='<button type="button" class="'+classes+'" data-do="move:'+i+'" aria-label="'+(y+1)+'行'+(x+1)+'列'+(i===s.p?' 自分':i===s.e?' 敵':wall?' 柱':'')+(danger?' 攻撃範囲':'')+(thorn?' トゲ':'')+(landing?' 押し先':'')+(seal?(done?' 封印床 起動済み':goalPush?' 封印床 盾押しで起動':' 封印床'):'')+'" '+(reach?'aria-pressed="'+(i===to)+'"':'disabled')+'>'+(i===s.p?'<span class="you">'+motion(sprite('hero','hero-art'),impact?.from,s.p)+'</span>':i===s.e?'<span class="who">'+motion(sprite(s.foe,'enemy-art'),impact?.on,s.e)+'</span>':wall?'▤':to===i?'◇':reach?'·':'')+(seal?'<span class="mark-seal" aria-hidden="true">'+(done?'✓':'◎')+'</span>':'')+(thorn?'<span class="thorn" aria-hidden="true">▲▲</span>':'')+(danger?'<span class="haz" aria-hidden="true">!</span>':'')+'</button>'
+   }
+   h+=effects(impact)+'</div><div class="legend">! 攻撃範囲 ／ ▲ トゲ ／ 点線 移動可'+(seals(s).length?' ／ ◎ 封印床':'')+'</div></section><section class="panel tight tech-panel"><div class="flex"><b>技を選ぶ</b><small>'+(to===s.p?'現在のマスから':'選んだマスに移動してから')+'</small></div><div class="choices">';
+   const descriptions={cut:'隣接 / 気力＋1',pierce:w.reach+'マス / 気力−'+w.price,break:(s.relic==='pole'&&modern(s)?'直線3マス':'隣接')+' / 気力−'+w.focusCost,guard:'防御'+w.block+' / 気力＋2'};
+   for(const action of ['cut','pierce','break','guard']){const x=preview(s,to,action);h+=btn(action==='break'?w.signature:names[action],'act:'+action,{sub:x?'<span class="outcome '+(x.activates?'goal':x.loss?'risky':'safe')+'">'+(x.win?'撃破':x.stun&&!x.activates?'中断 ・ 与 '+x.damage:'与 '+x.damage)+' ／ 被 '+x.loss+(x.activates?(x.pushed?' ／ 押して起動':' ／ 封印起動'):x.ontoSpikes?' ／ トゲ':x.pushed?' ／ 押す':'')+'</span><br>'+descriptions[action]:descriptions[action]+'<br>射程外 / 気力不足',disabled:!x,extra:x?.win?'primary':''})}
+   h+='</div><p class="hint">技を押すと確定。与＝敵へのダメージ、被＝自分の被害。</p></section>'
+ }
+ if(s.phase==='dead'||s.phase==='clear')h+='<section class="panel"><h2>'+(s.phase==='clear'?'賭博王を撃破！':'迷宮に倒れた')+'</h2><p>勝利 '+s.level+' / '+ROOMS.length+' 戦 ／ 成功した賭け '+s.paid+' 回</p>'+btn('新しく挑む','restart',{extra:'wide primary'})+'</section>';
+ if(message)h+='<p class="hint" aria-live="polite">'+message+'</p>';
+ if(s.phase==='rest'||s.phase==='battle')h+='<details><summary>ルール・やり直し</summary><p class="hint">敵の予告は毎ターン固定。柱は移動と列攻撃を止める。長突きの射程は、柱を避けた最短距離。トゲの上で止まると2ダメージ。盾押しで敵をトゲに入れると追加3ダメージ。敵を押すと薙ぎ払いの範囲がズレる。8手目以降は敵を倒せなかったターンにHPを消耗する。</p>'+btn('今回の冒険を破棄する','restart',{extra:'smallbutton'})+'</details>';
+ app.innerHTML=h;
+}
+function command(cmd){
+ const [act,arg]=cmd.split(':');message='';impact=null;
+ if(act==='start'||act==='restart'){
+   if(act==='restart'&&s&&['rest','battle'].includes(s.phase)&&!confirm('この冒険を最初からやり直す？'))return;
+   s=fresh();pick=null;option='none';target=null;
+ }else if(s?.phase==='rest'){
+   if(act==='relic'&&Object.hasOwn(W,arg))s={...s,relic:arg};
+   else if(act==='target'&&ROOMS[s.level].includes(arg)){target=arg;if(arg!=='warden'&&option==='lure')option='none';}
+   else if(act==='wager'&&(arg!=='lure'||target==='warden')&&(arg==='none'||contracts[arg]&&s.coins>=contracts[arg].cost))option=arg;
+   else if(act==='heal'&&!s.rested&&s.coins>=3&&s.hp<MAXHP){s={...s,coins:s.coins-3,hp:Math.min(MAXHP,s.hp+6),rested:true,log:'傷を手当てした。'}}
+   else if(act==='enter'&&ROOMS[s.level].includes(arg)){
+     const bet=contracts[option];
+     if(bet&&s.coins<bet.cost){option='none';message='掛け金が足りないので賭けを解除した。もう一度、敵を選んでね。'}
+     else {s=encounter({...s,wager:option,coins:s.coins-(bet?.cost||0)},arg);option='none';target=null;pick=null}
+   }
+ }else if(s?.phase==='battle'){
+   if(act==='move'&&moves(s).includes(Number(arg)))pick=Number(arg);
+   if(act==='act'){
+     const dest=pick===null?s.p:pick, x=preview(s,dest,arg), o=resolve(s,dest,arg);
+     if(o){impact={...x,from:s.p,on:s.e};s=o;pick=null}
+   }
+ }
+ save();render();
+}
+app.addEventListener('click',e=>{const b=e.target.closest('button[data-do]');if(b&&!b.disabled)command(b.dataset.do)});
+render();
+</script></body></html>
